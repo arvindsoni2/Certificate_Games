@@ -13,11 +13,17 @@ npm test         # rules-engine tests (Vitest)
 npm run build    # static site in dist/
 ```
 
-## Deploy on Cloudflare Pages (free)
+## Deploy on Cloudflare (free)
 
-1. Cloudflare dashboard → **Workers & Pages** → **Create** → **Pages** → **Connect to Git** → pick `arvindsoni2/Certificate_Games`.
-2. Framework preset **None**. Build command `npm run build`. Build output directory `dist`.
-3. Save and deploy. Every push to `main` redeploys, and every pull request gets its own preview URL.
+The site deploys as a static-assets Worker: https://certificate-games.arvind-soni.workers.dev/
+
+`wrangler.jsonc` holds the deploy settings, so the dashboard needs nothing special:
+
+- The Worker name is `certificate-games`.
+- `build.command` runs `npm run build` before every deploy.
+- `assets.directory` serves `./dist`, the built site, not the repo root.
+
+In the Cloudflare dashboard (Workers & Pages → certificate-games → Settings → Build), leave the **path** at `/` (the repo root, where `package.json` is) and the **deploy command** at `npx wrangler deploy`. Every push to `main` redeploys.
 
 The site is fully static. Progress and high scores are saved in the browser, so no database is needed yet.
 
