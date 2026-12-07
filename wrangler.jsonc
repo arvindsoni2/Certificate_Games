@@ -1,0 +1,14 @@
+// Cloudflare Workers config. The dashboard build runs `npm run build` first;
+// this file tells Wrangler to publish the built site in ./dist.
+// `previews` is required for pull-request preview builds (`wrangler preview`).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "certificate-games",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page"
+  },
+  "previews": {}
+}
