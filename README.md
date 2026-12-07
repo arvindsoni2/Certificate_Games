@@ -13,11 +13,17 @@ npm test         # rules-engine tests (Vitest)
 npm run build    # static site in dist/
 ```
 
-## Deploy on Cloudflare Pages (free)
+## Deploy on Cloudflare (free)
 
-1. Cloudflare dashboard → **Workers & Pages** → **Create** → **Pages** → **Connect to Git** → pick `arvindsoni2/Certificate_Games`.
-2. Framework preset **None**. Build command `npm run build`. Build output directory `dist`.
-3. Save and deploy. Every push to `main` redeploys, and every pull request gets its own preview URL.
+Live at https://certificate-games.arvind-soni.workers.dev/ as a Cloudflare Worker serving static assets. Every push to `main` redeploys.
+
+Dashboard settings (Workers & Pages → certificate-games → Settings → Build):
+
+- **Path:** `/` (the repo root, where `package.json` is)
+- **Build command:** `npm run build`
+- **Deploy command:** `npx wrangler deploy`
+
+There's no `wrangler.jsonc` in the repo. On each build, Wrangler detects the Vite project, builds it and publishes `dist/`.
 
 The site is fully static. Progress and high scores are saved in the browser, so no database is needed yet.
 

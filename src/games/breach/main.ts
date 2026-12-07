@@ -4,27 +4,27 @@ import { MISSIONS, STAGE } from "./missions";
 import { RULES } from "./rules";
 import { SPRITE, ICON } from "./sprites";
 import { Fx, shake, flash, sleep, type Pt } from "./fx";
-import { sfx, setSound, isOn, resumeIfOn } from "../../shared/audio";
+import { sfx, setSound, isOn, resumeIfOn, playTrack, setIntensity, type TrackName } from "../../shared/audio";
 import { getRecord, saveRecord } from "../../shared/progress";
 
 // ---------- cards ----------
-interface CardDef { type: ActionKind; name: string; desc: string; icon: string; target?: "web" | "data"; isOn?: (s: State) => boolean }
+interface CardDef { type: ActionKind; name: string; desc: string; icon: string; target?: "web" | "data"; isOn?: (s: State) => boolean; tags?: string[]; spec?: string }
 const CARDS: CardDef[] = [
-  { type: "ec2", name: "EC2 instance", desc: "On-Demand. Serves 3 requests a turn.", icon: ICON.ec2, target: "web" },
-  { type: "spot", name: "Spot instance", desc: "Same capacity at a deep discount.", icon: ICON.spotCard, target: "web" },
-  { type: "alb", name: "Load balancer", desc: "Spreads traffic over healthy instances in every AZ.", icon: ICON.alb, isOn: s => s.alb },
-  { type: "asg", name: "Auto Scaling", desc: "Adds capacity on surges, replaces lost instances.", icon: ICON.asg, isOn: s => s.asg },
-  { type: "direct", name: "Direct writes", desc: "Checkout writes straight to the database.", icon: ICON.direct, isOn: s => s.intake === "direct" },
-  { type: "sqs", name: "SQS queue", desc: "Orders wait in a queue. Workers pull them.", icon: ICON.sqs, isOn: s => s.intake === "sqs" },
-  { type: "sns", name: "SNS topic", desc: "Pushes each order to the workers.", icon: ICON.sns, isOn: s => s.intake === "sns" },
-  { type: "dlq", name: "Dead-letter queue", desc: "Keeps what SNS couldn't deliver.", icon: ICON.dlq, isOn: s => s.dlq },
-  { type: "scaleup", name: "Larger DB class", desc: "Primary takes 4 more writes a turn.", icon: ICON.scaleup, isOn: s => s.writeBonus > 0 },
-  { type: "multiaz", name: "Multi-AZ", desc: "Adds a standby DB in another AZ.", icon: ICON.multiaz, target: "data", isOn: s => s.units.some(u => u.kind === "standby") },
-  { type: "replica", name: "Read replica", desc: "A copy of the DB in another AZ.", icon: ICON.replica, target: "data", isOn: s => s.units.some(u => u.kind === "replica") },
-  { type: "backups", name: "Automated backups", desc: "Snapshots plus logs for restores.", icon: ICON.backups, isOn: s => s.backups },
-  { type: "promote", name: "Promote replica", desc: "Make the replica the primary.", icon: ICON.promote },
-  { type: "restore", name: "Point-in-time restore", desc: "New DB instance from backups.", icon: ICON.restore },
-  { type: "rebuild", name: "Rebuild empty DB", desc: "Start again with no data.", icon: ICON.rebuild }
+  { type: "ec2", name: "EC2 instance", desc: "On-Demand. Serves 3 requests a turn.", icon: ICON.ec2, target: "web", tags: ["Web tier", "Lives in one AZ", "On-Demand"], spec: "An On-Demand EC2 instance in the AZ you pick. It runs until you remove it." },
+  { type: "spot", name: "Spot instance", desc: "Same capacity at a deep discount.", icon: ICON.spotCard, target: "web", tags: ["Web tier", "Lives in one AZ", "Spot pricing"], spec: "Spare EC2 capacity at a steep discount. It runs like any other instance." },
+  { type: "alb", name: "Load balancer", desc: "Spreads traffic over healthy instances in every AZ.", icon: ICON.alb, isOn: s => s.alb, tags: ["Front door", "Regional", "Health checks"], spec: "An Application Load Balancer in front of the web tier. Without one, DNS points at the first instance you launched." },
+  { type: "asg", name: "Auto Scaling", desc: "Adds capacity on surges, replaces lost instances.", icon: ICON.asg, isOn: s => s.asg, tags: ["Web tier", "Spans AZs", "Elastic"], spec: "Puts the web instances in an Auto Scaling group across the AZs. It scales out on surges and keeps the desired count." },
+  { type: "direct", name: "Direct writes", desc: "Checkout writes straight to the database.", icon: ICON.direct, isOn: s => s.intake === "direct", tags: ["Order intake", "Synchronous"], spec: "Checkout writes each order to the database in the same request." },
+  { type: "sqs", name: "SQS queue", desc: "Orders wait in a queue. Workers pull them.", icon: ICON.sqs, isOn: s => s.intake === "sqs", tags: ["Order intake", "Pull", "Stores messages"], spec: "Checkout drops each order in an SQS queue. Workers pull it, record it, then delete it." },
+  { type: "sns", name: "SNS topic", desc: "Pushes each order to the workers.", icon: ICON.sns, isOn: s => s.intake === "sns", tags: ["Order intake", "Push", "Fan-out"], spec: "Checkout publishes each order to an SNS topic, which pushes it to the workers' HTTPS endpoint." },
+  { type: "dlq", name: "Dead-letter queue", desc: "Keeps what SNS couldn't deliver.", icon: ICON.dlq, isOn: s => s.dlq, tags: ["SNS add-on", "Catches failures"], spec: "Attaches an SQS dead-letter queue to the SNS subscription." },
+  { type: "scaleup", name: "Larger DB class", desc: "Primary takes 4 more writes a turn.", icon: ICON.scaleup, isOn: s => s.writeBonus > 0, tags: ["Database", "Vertical scaling"], spec: "Moves the primary to a larger DB instance class." },
+  { type: "multiaz", name: "Multi-AZ", desc: "Adds a standby DB in another AZ.", icon: ICON.multiaz, target: "data", isOn: s => s.units.some(u => u.kind === "standby"), tags: ["Database", "Synchronous", "Second AZ"], spec: "Turns on RDS Multi-AZ: a standby copy of the primary in the AZ you pick." },
+  { type: "replica", name: "Read replica", desc: "A copy of the DB in another AZ.", icon: ICON.replica, target: "data", isOn: s => s.units.some(u => u.kind === "replica"), tags: ["Database", "Asynchronous", "Second AZ"], spec: "Creates an RDS read replica of the primary in the AZ you pick." },
+  { type: "backups", name: "Automated backups", desc: "Snapshots plus logs for restores.", icon: ICON.backups, isOn: s => s.backups, tags: ["Database", "Snapshots + logs"], spec: "Turns on automated backups: daily snapshots plus transaction logs within the retention period." },
+  { type: "promote", name: "Promote replica", desc: "Make the replica the primary.", icon: ICON.promote, tags: ["Database", "Manual step"], spec: "Promotes the read replica to a standalone primary." },
+  { type: "restore", name: "Point-in-time restore", desc: "New DB instance from backups.", icon: ICON.restore, tags: ["Database", "New instance"], spec: "Restores the database to a point in time as a new DB instance in a healthy AZ." },
+  { type: "rebuild", name: "Rebuild empty DB", desc: "Start again with no data.", icon: ICON.rebuild, tags: ["Database", "Starts empty"], spec: "Replaces the database with a new, empty one." }
 ];
 
 // ---------- dom ----------
@@ -32,6 +32,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const board = $("board"), wrap = $("board-wrap"), cardsEl = $("cards"), hint = $("hint"), meters = $("meters"),
   tele = $("telegraph"), rulings = $("rulings"), modal = $("modal"), modalBox = $("modal-box"),
   endBtn = $<HTMLButtonElement>("end"), rollBtn = $<HTMLButtonElement>("rollback"), soundBtn = $<HTMLButtonElement>("sound");
+const detail = $("detail"), turnLogEl = $("turnlog");
 const fx = new Fx($<HTMLCanvasElement>("fx"), wrap);
 const esc = (t: string) => t.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 
@@ -44,6 +45,8 @@ let selUnit: number | null = null;
 let busy = false;
 let spawned = new Set<number>();
 let firedRules: string[] = [];
+let focus: CardDef | null = null; // card whose details are open
+let turnLog: string[] = [];
 
 // ---------- render ----------
 function render() {
@@ -52,6 +55,8 @@ function render() {
   renderTelegraph();
   renderBoard();
   renderCards();
+  renderDetail();
+  renderTurnLog();
   endBtn.disabled = busy || s.phase !== "plan";
   endBtn.classList.toggle("ready", !busy && s.phase === "plan" && s.ap === 0);
   rollBtn.disabled = busy || s.rollbackUsed || s.phase !== "plan";
@@ -84,13 +89,74 @@ function threatText(t: Threat): string {
   }
 }
 
-function forecast(): { demand: number; cap: number } {
-  const mult = Math.max(1, ...s.threats.map(t => t.kind === "surge" ? t.mult : 1));
+function forecast(st: State = s): { demand: number; cap: number } {
+  const mult = Math.max(1, ...st.threats.map(t => t.kind === "surge" ? t.mult : 1));
   const demand = Math.round(m.baseDemand * mult);
-  const healthy = s.units.filter(u => isWeb(u) && s.azDown[u.col] === 0);
-  let cap = s.alb ? healthy.length * WEB_CAP : (healthy.length ? WEB_CAP : 0);
-  if (mult > 1 && s.asg && s.alb) cap += new Set(healthy.map(u => u.col)).size * ASG_BURST;
+  const healthy = st.units.filter(u => isWeb(u) && st.azDown[u.col] === 0);
+  let cap = st.alb ? healthy.length * WEB_CAP : (healthy.length ? WEB_CAP : 0);
+  if (mult > 1 && st.asg && st.alb) cap += new Set(healthy.map(u => u.col)).size * ASG_BURST;
   return { demand, cap };
+}
+
+// Plain-language summary of a state, used to preview what a card changes.
+function summary(st: State): Record<string, string> {
+  const p = primary(st), sb = st.units.find(u => u.kind === "standby"), rp = st.units.find(u => u.kind === "replica");
+  const f = forecast(st);
+  const web = st.units.filter(isWeb);
+  return {
+    "Capacity next turn": `${f.cap} (demand ${f.demand})`,
+    "Web instances": web.length ? web.map(u => `${u.kind === "spot" ? "Spot" : "EC2"} ${AZ[u.col]}`).join(", ") : "none",
+    "Front door": st.alb ? "load balancer" : "DNS to one instance",
+    "Auto Scaling": st.asg ? "on" : "off",
+    "Order intake": { direct: "direct writes", sqs: "SQS queue", sns: st.dlq ? "SNS + dead-letter queue" : "SNS topic" }[st.intake],
+    "Writes per turn": String(m.writeCap + st.writeBonus),
+    "Database": !p ? "none" : `${st.dbState === "ok" ? "" : st.dbState === "corrupt" ? "corrupt, " : "down, "}primary ${AZ[p.col]}${sb ? `, standby ${AZ[sb.col]}` : ""}${rp ? `, replica ${AZ[rp.col]}` : ""}`,
+    "Backups": st.backups ? "on" : "off"
+  };
+}
+
+function previewLines(cd: CardDef): { lines: string[]; where?: Col } {
+  let a: Action = { type: cd.type } as Action, where: Col | undefined;
+  if (cd.target) {
+    where = ([0, 1, 2] as Col[]).find(c => !why(m, s, { type: cd.type, col: c } as Action));
+    if (where === undefined) return { lines: [] };
+    a = { type: cd.type, col: where } as Action;
+  }
+  let after: State;
+  try { after = apply(m, s, a); } catch { return { lines: [] }; }
+  const b = summary(s), c = summary(after);
+  const lines = Object.keys(b).filter(k => b[k] !== c[k]).map(k => `${k}: <s>${esc(b[k])}</s> → <b>${esc(c[k])}</b>`);
+  return { lines, where };
+}
+
+function renderDetail() {
+  if (!focus || busy || s.phase !== "plan") { detail.hidden = true; return; }
+  const cd = focus;
+  const reason = cardReason(cd);
+  const cost = (COST as Record<string, number>)[cd.type] ?? 0;
+  const on = cd.isOn?.(s);
+  const pv = reason ? { lines: [] as string[] } : previewLines(cd);
+  const action = reason
+    ? `<p class="why-not">${esc(reason)}</p>`
+    : cd.target
+      ? `<p class="go-hint">Tap a glowing <b>${cd.target === "web" ? "WEB" : "DATA"}</b> cell to choose the AZ.</p>`
+      : `<button class="btn" id="play">PLAY · ${cost}¢</button>`;
+  detail.innerHTML = `
+    <div class="d-head"><span class="ci">${cd.icon}</span><span class="d-name">${esc(cd.name)}</span>
+      <span class="d-cost pixel">${on ? "ON" : `${cost}¢ + 1 ACTION`}</span>
+      <button class="d-close" id="d-close" aria-label="Close details">✕</button></div>
+    <div class="d-tags">${(cd.tags ?? []).map(t => `<i>${esc(t)}</i>`).join("")}</div>
+    <p class="d-spec">${esc(cd.spec ?? cd.desc)}</p>
+    ${pv.lines.length ? `<div class="d-preview"><span class="pixel">IF YOU PLAY IT${pv.where !== undefined ? ` (e.g. ${AZ[pv.where]})` : ""}</span>${pv.lines.map(l => `<div>${l}</div>`).join("")}</div>` : ""}
+    <div class="d-actions">${action}</div>`;
+  detail.hidden = false;
+  $("d-close").onclick = () => { focus = null; pending = null; render(); };
+  const play = document.getElementById("play");
+  if (play) play.onclick = () => { const c = focus!; focus = null; act({ type: c.type } as Action, c.name, undefined, cost); };
+}
+
+function renderTurnLog() {
+  turnLogEl.innerHTML = turnLog.length ? `<span class="pixel">THIS TURN</span> ${turnLog.map(esc).join(" · ")}` : "";
 }
 
 function renderTelegraph() {
@@ -181,8 +247,8 @@ function renderCards() {
   }).join("");
   if (!busy && s.phase === "plan" && !pending && selUnit === null) {
     hint.innerHTML = s.turn === 0 && MISSIONS.indexOf(m) === 0 && s.ap === AP_PER_TURN
-      ? "Read the threat at the top. Play cards (each costs <b>1 action</b> plus credits), then press <b>EXECUTE</b>."
-      : `<b>${s.ap}</b> action${s.ap === 1 ? "" : "s"} left. Tap a card, or tap an instance to move it.`;
+      ? "Read the threat at the top. Tap a card to see what it does and what it changes, then play it. Press <b>EXECUTE</b> when you're ready."
+      : `<b>${s.ap}</b> action${s.ap === 1 ? "" : "s"} left. Tap a card for details, or an instance to move it.`;
   }
 }
 
@@ -193,17 +259,24 @@ cardsEl.addEventListener("click", e => {
   resumeIfOn();
   const cd = CARDS.find(c => c.type === b.dataset.card)!;
   selUnit = null;
+  if (focus?.type === cd.type) { focus = null; pending = null; render(); return; }
+  focus = cd;
   const reason = cardReason(cd);
-  if (reason) { hint.textContent = reason; sfx("error"); pending = null; render(); return; }
-  if (cd.target) {
-    if (pending?.type === cd.type) { pending = null; render(); return; }
-    pending = cd; sfx("blip");
-    render();
-    hint.innerHTML = `<b>${esc(cd.name)}</b>: ${esc(cd.desc)} Tap a glowing ${cd.target === "web" ? "web" : "data"} cell, or the card again to cancel.`;
-    return;
-  }
-  act({ type: cd.type } as Action, `${cd.name}: ${cd.desc}`);
+  pending = cd.target && !reason ? cd : null;
+  sfx(reason ? "error" : "card");
+  render();
+  hint.textContent = "";
+  if (pending) setTimeout(revealTargets, 90);
 });
+
+// Scroll so the glowing target cells sit above the dock (which grows when details are open).
+function revealTargets() {
+  const cells = [...board.querySelectorAll<HTMLElement>(".cell.target")];
+  if (!cells.length) return;
+  const dockTop = $("dock").getBoundingClientRect().top;
+  const r = cells[0].getBoundingClientRect();
+  if (r.bottom > dockTop - 8 || r.top < 0) window.scrollBy({ top: r.bottom - dockTop + 16, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
 
 board.addEventListener("click", e => {
   if (busy || s.phase !== "plan") return;
@@ -216,8 +289,8 @@ board.addEventListener("click", e => {
     const a = { type: pending.type, col } as Action;
     const r = why(m, s, a);
     if (r) { hint.textContent = r; sfx("error"); return; }
-    const name = pending.name; pending = null;
-    act(a, name, col);
+    const name = pending.name; const cost = (COST as Record<string, number>)[pending.type] ?? 0; pending = null; focus = null;
+    act(a, name, col, cost);
     return;
   }
   if (unitEl) {
@@ -225,7 +298,7 @@ board.addEventListener("click", e => {
     const u = s.units.find(x => x.id === id);
     if (!u) return;
     if (!isWeb(u)) { hint.textContent = u.kind === "rds" ? "The primary database. Protect it with the data cards." : u.kind === "standby" ? "A synchronous standby. RDS fails over to it automatically." : "An asynchronous read replica."; return; }
-    selUnit = selUnit === id ? null : id; pending = null; sfx("blip");
+    selUnit = selUnit === id ? null : id; pending = null; focus = null; sfx("blip");
     render();
     if (selUnit !== null) hint.innerHTML = `Tap another AZ's web cell to <b>move</b> it (1 action), or <button class="btn ghost" id="rm" style="min-height:32px;padding:4px 10px;font-size:11px">REMOVE · REFUND HALF</button>`;
     return;
@@ -243,10 +316,11 @@ hint.addEventListener("click", e => {
   if ((e.target as HTMLElement).id === "rm" && selUnit !== null) { const id = selUnit; selUnit = null; act({ type: "remove", unit: id }, "Remove"); }
 });
 
-function act(a: Action, label: string, col?: Col) {
+function act(a: Action, label: string, col?: Col, cost = 0) {
   const before = new Set(s.units.map(u => u.id));
   try { s = apply(m, s, a); } catch (err) { hint.textContent = (err as Error).message; sfx("error"); return; }
   spawned = new Set(s.units.filter(u => !before.has(u.id)).map(u => u.id));
+  turnLog.push(`${label}${col !== undefined ? ` ${AZ[col]}` : ""}${cost ? ` −${cost}¢` : ""}`);
   sfx(a.type === "remove" ? "drop" : "place");
   render();
   hint.innerHTML = `${esc(label)}${col !== undefined ? ` (${AZ[col]})` : ""} · <b>${s.ap}</b> action${s.ap === 1 ? "" : "s"} left.`;
@@ -257,7 +331,7 @@ function act(a: Action, label: string, col?: Col) {
 
 rollBtn.addEventListener("click", () => {
   if (busy) return;
-  try { s = apply(m, s, { type: "rollback" }); sfx("zap"); pending = null; selUnit = null; render(); hint.textContent = "Rolled back to the start of this turn. You get one rollback per mission."; }
+  try { s = apply(m, s, { type: "rollback" }); sfx("zap"); pending = null; selUnit = null; focus = null; turnLog = []; render(); hint.textContent = "Rolled back to the start of this turn. You get one rollback per mission."; }
   catch (err) { hint.textContent = (err as Error).message; sfx("error"); }
 });
 
@@ -281,7 +355,8 @@ const colEl = (row: "web" | "data", c: number) => board.querySelector(`.cell.${r
 
 async function execute() {
   if (busy || s.phase !== "plan") return;
-  busy = true; pending = null; selUnit = null; $("sheet").hidden = true;
+  busy = true; pending = null; selUnit = null; focus = null; $("sheet").hidden = true;
+  setIntensity(2);
   render();
   const before = s;
   const res = resolve(m, s);
@@ -332,6 +407,8 @@ async function execute() {
   renderMeters(slaBefore);
   if (s.sla < slaBefore) { sfx("boom"); shake(board); }
   showRulings(ev, false);
+  turnLog = [];
+  setIntensity(calmLevel());
   busy = false;
   render();
   if (s.phase !== "plan") { await sleep(700); endMission(); }
@@ -389,7 +466,10 @@ function closeModal() { modal.hidden = true; }
 
 function unlocked(i: number) { return i === 0 || getRecord(MISSIONS[i - 1].id).stars > 0 || params.has("all"); }
 
+function calmLevel(): 0 | 1 | 2 { return s.sla <= 3 ? 2 : s.threats.length ? 1 : 0; }
+
 function stageSelect() {
+  playTrack("menu"); setIntensity(1);
   const list = MISSIONS.map((mm, i) => {
     const r = getRecord(mm.id), ok = unlocked(i);
     return `<button class="mission-btn" data-m="${i}" ${ok ? "" : "disabled"}><span class="mt">${i + 1}. ${esc(mm.title)}</span><span class="ms">${"★".repeat(r.stars)}${"☆".repeat(3 - r.stars)}</span><span class="mk">${esc(mm.task)}${ok ? (r.best ? ` · best ${r.best}` : "") : " · clear the previous mission"}</span></button>`;
@@ -404,6 +484,7 @@ function stageSelect() {
 
 function briefing(i: number) {
   m = MISSIONS[i];
+  playTrack(m.id as TrackName); setIntensity(1);
   openModal(`<span class="kick">MISSION ${i + 1} · ${esc(m.task.toUpperCase())}</span>
     <h2 id="modal-title">${esc(m.title)}</h2>
     <p>${esc(m.brief)}</p>
@@ -421,7 +502,8 @@ function briefing(i: number) {
 function start() {
   closeModal();
   s = create(m, Number(params.get("seed")) || Math.floor(Math.random() * 9999) + 1);
-  firedRules = [];
+  firedRules = []; turnLog = []; focus = null; pending = null;
+  setIntensity(calmLevel());
   rulings.innerHTML = `<h2 class="pixel">RULINGS</h2><p class="empty">When something happens, the rule behind it shows up here.</p>`;
   render();
 }
@@ -431,6 +513,7 @@ function endMission() {
   const st = stars(m, s);
   const rec = saveRecord(m.id, st.count, s.score);
   const i = MISSIONS.indexOf(m);
+  playTrack("debrief"); setIntensity(0);
   sfx(s.phase === "won" ? "win" : "lose");
   const star = (on: boolean) => on ? "<b>★</b>" : "☆";
   const deb = firedRules.map(k => { const r = RULES[k]; return `<div class="rule"><span class="rt">${esc(r.title)}</span><span class="rx">${esc(r.text)}</span><span class="rm"><span>TASK ${r.task}</span><a href="${r.doc}" target="_blank" rel="noopener">AWS DOCS ↗</a></span></div>`; }).join("");
