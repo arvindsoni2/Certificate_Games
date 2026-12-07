@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Breach · SAA-C03 · Cert Arcade</title>
+  <meta name="description" content="A turn-based arcade game for AWS SAA-C03 Domain 2: see each incident a turn early and build an architecture that survives it.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/src/games/breach/breach.css">
+</head>
+<body class="scanlines">
+  <div class="game" id="game">
+    <header class="hud">
+      <a class="back pixel" href="/" aria-label="Back to the arcade">◂ HALL</a>
+      <div class="title">
+        <div class="pixel t1">BREACH · SAA-C03</div>
+        <div class="t2" id="mission-title"></div>
+      </div>
+      <button class="icon-btn" id="sound" aria-label="Turn sound on" aria-pressed="false"></button>
+    </header>
+
+    <section class="meters" id="meters" aria-live="polite"></section>
+
+    <div class="layout">
+      <div class="left">
+        <section class="telegraph" id="telegraph" aria-live="polite"></section>
+        <div class="board-wrap" id="board-wrap">
+          <div class="board" id="board" role="grid" aria-label="Architecture board"></div>
+          <canvas id="fx" class="fx" aria-hidden="true"></canvas>
+          <div class="callout pixel" id="callout" aria-hidden="true"></div>
+          <div class="flash" id="flash" aria-hidden="true"></div>
+        </div>
+      </div>
+      <aside class="side">
+        <section class="rulings" id="rulings" aria-live="polite">
+          <h2 class="pixel">RULINGS</h2>
+          <p class="empty">When something happens, the rule behind it shows up here.</p>
+        </section>
+      </aside>
+    </div>
+
+    <footer class="dock" id="dock">
+      <div class="hint" id="hint" aria-live="polite"></div>
+      <div class="cards" id="cards"></div>
+      <div class="dock-actions">
+        <button class="btn ghost" id="rollback">↺ ROLLBACK</button>
+        <button class="btn" id="end">EXECUTE ▸</button>
+      </div>
+    </footer>
+  </div>
+
+  <div class="sheet" id="sheet" role="dialog" aria-label="What happened this turn" hidden></div>
+
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+    <div class="modal-box" id="modal-box"></div>
+  </div>
+
+  <script type="module" src="/src/games/breach/main.ts"></script>
+</body>
+</html>

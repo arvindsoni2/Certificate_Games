@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cert Arcade · games for professional certification exams</title>
+  <meta name="description" content="Free browser games that teach professional certification exams such as AWS SAA-C03, one short run at a time.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/src/hall/hall.css">
+</head>
+<body class="scanlines">
+  <div class="hall">
+    <nav class="top">
+      <a class="logo pixel" href="/">CERT<span>.</span>ARCADE</a>
+      <div class="links">
+        <a href="#cabinets">Exams</a>
+        <a href="#how">How it works</a>
+      </div>
+      <a class="btn cyan" href="/saa-c03/breach/">PLAY</a>
+    </nav>
+
+    <header class="hero">
+      <div class="copy">
+        <div class="kicker pixel">FREE · NO SIGN-UP · PLAYS IN YOUR BROWSER</div>
+        <h1 class="pixel neon">Pass your exam one run at a time</h1>
+        <p>Each certification is an arcade cabinet. Each run is a few minutes of real exam rules turned into a game you can lose, learn from and replay.</p>
+        <div class="cta">
+          <a class="btn" href="/saa-c03/breach/">START SAA-C03</a>
+          <span class="pixel blink coin">INSERT COIN ▸</span>
+        </div>
+      </div>
+      <div class="screen" aria-hidden="true">
+        <div class="screen-top pixel"><span>NOW PLAYING · BREACH</span><span>SAA-C03</span></div>
+        <div class="mini-board">
+          <div class="mini-col"><span class="pixel">AZ-a</span><i class="srv"></i><i class="srv"></i><i class="db"></i></div>
+          <div class="mini-col danger"><span class="pixel">AZ-b</span><i class="srv"></i><i class="db standby"></i><b class="pixel">NEXT: OFFLINE</b></div>
+          <div class="mini-col"><span class="pixel">AZ-c</span><i class="srv ghost"></i></div>
+          <div class="packets"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="screen-bot pixel"><span>SLA ■■■■■■■□</span><span>TURN 3/4</span></div>
+      </div>
+    </header>
+
+    <section id="cabinets" class="cabinets">
+      <div class="section-head">
+        <h2 class="pixel">Choose a cabinet</h2>
+        <p>One stage per exam domain, then a boss run: the full mock exam.</p>
+      </div>
+      <div class="grid" id="cabinet-grid"></div>
+    </section>
+
+    <section id="how" class="how">
+      <div>
+        <h3 class="pixel">SEE IT COMING</h3>
+        <p>Every incident is shown a turn early. If something breaks, you can trace it to a decision you made.</p>
+      </div>
+      <div>
+        <h3 class="pixel">REAL RULES</h3>
+        <p>Outcomes come from how the services actually behave. Each rule links to the official docs and the exam task it tests.</p>
+      </div>
+      <div>
+        <h3 class="pixel">REPLAY TO MASTER</h3>
+        <p>Three stars per mission: survive, keep it clean, and stay at or under par. That last one is the exam's "most cost-effective" answer.</p>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <p>Not affiliated with AWS, GitHub, HashiCorp or any exam provider. Exam names belong to their owners. Progress is saved on this device only.</p>
+    </footer>
+  </div>
+  <script type="module" src="/src/hall/main.ts"></script>
+</body>
+</html>

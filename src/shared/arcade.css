@@ -1,0 +1,55 @@
+/* Certificate Games — shared arcade tokens */
+@import url("https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Space+Grotesk:wght@400;500;700&display=swap");
+
+:root {
+  --bg: #0d0b1a;
+  --panel: #17132c;
+  --panel-2: #1f1a3a;
+  --line: #2b2550;
+  --ink: #f2eeff;
+  --ink-soft: #c9c2e8;
+  --ink-dim: #9f97c4;
+  --pink: #ff3ea5;
+  --cyan: #29e0ff;
+  --yellow: #ffe14d;
+  --green: #8cff66;
+  --red: #ff5a5a;
+  --amber: #ffb000;
+  --pixel: "Silkscreen", ui-monospace, monospace;
+  --sans: "Space Grotesk", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); }
+body { min-height: 100vh; -webkit-font-smoothing: antialiased; }
+a { color: var(--cyan); }
+a:hover { color: var(--yellow); }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+
+.pixel { font-family: var(--pixel); letter-spacing: .5px; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 10px 16px; border: 0; cursor: pointer; text-decoration: none;
+  font-family: var(--pixel); font-size: 14px; color: var(--bg); background: var(--yellow);
+  box-shadow: 4px 4px 0 var(--pink); transition: transform .08s;
+}
+.btn:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--pink); }
+.btn.cyan { background: var(--cyan); }
+.btn.ghost { background: transparent; color: var(--ink); border: 2px solid var(--line); box-shadow: none; }
+.btn[disabled] { opacity: .4; cursor: not-allowed; }
+
+.scanlines::after {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50;
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .03) 0 1px, transparent 1px 4px);
+}
+
+@keyframes flick { 0%, 92%, 100% { opacity: 1 } 93% { opacity: .4 } 95% { opacity: 1 } 96% { opacity: .6 } }
+@keyframes blink { 50% { opacity: 0 } }
+.neon { animation: flick 4s infinite; }
+.blink { animation: blink 1.1s steps(1) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .neon, .blink { animation: none; }
+}
