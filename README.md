@@ -23,7 +23,7 @@ Dashboard settings (Workers & Pages → certificate-games → Settings → Build
 - **Build command:** `npm run build`
 - **Deploy command:** `npx wrangler deploy`
 
-There's no `wrangler.jsonc` in the repo. On each build, Wrangler detects the Vite project, builds it and publishes `dist/`.
+`wrangler.jsonc` tells Wrangler to publish the built site in `./dist`. Its empty `previews` block is required for pull-request preview builds, which run `npx wrangler preview`.
 
 The site is fully static. Progress and high scores are saved in the browser, so no database is needed yet.
 
