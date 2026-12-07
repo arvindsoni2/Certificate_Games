@@ -15,15 +15,15 @@ npm run build    # static site in dist/
 
 ## Deploy on Cloudflare (free)
 
-The site deploys as a static-assets Worker: https://certificate-games.arvind-soni.workers.dev/
+Live at https://certificate-games.arvind-soni.workers.dev/ as a Cloudflare Worker serving static assets. Every push to `main` redeploys.
 
-`wrangler.jsonc` holds the deploy settings, so the dashboard needs nothing special:
+Dashboard settings (Workers & Pages → certificate-games → Settings → Build):
 
-- The Worker name is `certificate-games`.
-- `build.command` runs `npm run build` before every deploy.
-- `assets.directory` serves `./dist`, the built site, not the repo root.
+- **Path:** `/` (the repo root, where `package.json` is)
+- **Build command:** `npm run build`
+- **Deploy command:** `npx wrangler deploy`
 
-In the Cloudflare dashboard (Workers & Pages → certificate-games → Settings → Build), leave the **path** at `/` (the repo root, where `package.json` is) and the **deploy command** at `npx wrangler deploy`. Every push to `main` redeploys.
+There's no `wrangler.jsonc` in the repo. On each build, Wrangler detects the Vite project, builds it and publishes `dist/`.
 
 The site is fully static. Progress and high scores are saved in the browser, so no database is needed yet.
 
